@@ -1,5 +1,11 @@
 .git
 .gitignore
+zont-credentials.json
+zont-token.json
+zont-*.mjs
+smtp-credentials.json
+zont-alert-state.json*
+node_modules
 Dockerfile*
 README.md
 weather

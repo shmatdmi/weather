@@ -1,0 +1,42 @@
+const zontFields = Object.fromEntries([
+  "status", "indoor", "target", "mode", "boiler", "boiler-target", "water",
+  "pressure", "work", "power", "fault", "updated", "refresh",
+].map(name => [name, document.querySelector(`#zont-${name}`)]));
+
+function zontNumber(value, unit) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(value)} ${unit}` : "—";
+}
+
+async function loadZont() {
+  zontFields.refresh.disabled = true;
+  try {
+    const response = await fetch("/api/zont", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Не удалось загрузить данные");
+    zontFields.indoor.textContent = zontNumber(data.indoorTemperature, "°C");
+    zontFields.target.textContent = zontNumber(data.targetTemperature, "°C");
+    zontFields.mode.textContent = data.mode || "—";
+    zontFields.boiler.textContent = zontNumber(data.boilerTemperature, "°C");
+    zontFields["boiler-target"].textContent = zontNumber(data.boilerTargetTemperature, "°C");
+    zontFields.water.textContent = zontNumber(data.hotWaterTemperature, "°C");
+    zontFields.pressure.textContent = zontNumber(data.pressure, "бар");
+    zontFields.work.textContent = zontNumber(data.boilerWorkSeconds, "с");
+    zontFields.power.textContent = typeof data.power === "boolean" ? (data.power ? "есть" : "нет") : "—";
+    zontFields.fault.textContent = typeof data.fault === "boolean" ? (data.fault ? "есть" : "нет") : "—";
+    zontFields.updated.textContent = data.time ? new Intl.DateTimeFormat("ru-RU", {
+      dateStyle: "long", timeStyle: "short", timeZone: "Europe/Moscow",
+    }).format(new Date(data.time)) : "—";
+    zontFields.status.textContent = data.stale ? "Нет связи с ZONT. Показаны последние полученные данные."
+      : data.online === false ? "Термостат не на связи. Показаны последние полученные данные."
+      : "Данные обновляются каждые 3 минуты";
+  } catch (error) {
+    zontFields.status.textContent = error.message || "Не удалось загрузить данные термостата";
+  } finally {
+    zontFields.refresh.disabled = false;
+  }
+}
+
+zontFields.refresh.addEventListener("click", loadZont);
+loadZont();
+setInterval(loadZont, 3 * 60 * 1000);

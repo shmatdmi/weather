@@ -2,11 +2,18 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { PressureAlerts } from "./pressure-alerts.mjs";
+import { sendPressureEmail } from "./email-alerts.mjs";
 
 const HOST = process.env.HOST || "127.0.0.1";
 const PORT = Number(process.env.PORT || 8000);
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "web", "data");
 const CACHE_TTL_MS = 5 * 60 * 1000;
+const ZONT_POLL_MS = 3 * 60 * 1000;
+const ZONT_CREDENTIALS_FILE = process.env.ZONT_CREDENTIALS_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "zont-token.json");
+const SMTP_CREDENTIALS_FILE = process.env.SMTP_CREDENTIALS_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "smtp-credentials.json");
+const ZONT_ALERT_STATE_FILE = process.env.ZONT_ALERT_STATE_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "zont-alert-state.json");
+const ZONT_ALERTS_ENABLED = process.env.ZONT_ALERTS_ENABLED === "true";
 
 // Существующий API проекта из weather/msk_temp.sh и weather/msk_wind.sh.
 // Переменная окружения позволяет заменить ключ без правки исходного кода.
@@ -34,6 +41,62 @@ const contentTypes = {
 
 let weatherCache = null;
 let weatherCacheTime = 0;
+let zontCache = null;
+let zontLastError = null;
+let zontPending = null;
+const pressureAlerts = new PressureAlerts({
+  stateFile: ZONT_ALERT_STATE_FILE,
+  send: reading => sendPressureEmail(SMTP_CREDENTIALS_FILE, reading),
+});
+
+async function pollZont() {
+  if (zontPending) return zontPending;
+  zontPending = (async () => {
+    try {
+      const { token, client } = JSON.parse(await readFile(ZONT_CREDENTIALS_FILE, "utf8"));
+      if (!token || !client) throw new Error("Не заданы параметры подключения ZONT");
+      const upstream = await fetch("https://my.zont.online/api/devices", {
+        method: "POST",
+        redirect: "error",
+        headers: { "X-ZONT-Token": token, "X-ZONT-Client": client, "Content-Type": "application/json" },
+        body: JSON.stringify({ load_io: true }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (!upstream.ok) throw new Error(`ZONT вернул HTTP ${upstream.status}`);
+      const data = await upstream.json();
+      if (!data.ok || !Array.isArray(data.devices)) throw new Error("Некорректный ответ ZONT");
+      const device = data.devices.find(item => item.io?.["last-boiler-state"]);
+      if (!device) throw new Error("Термостат не найден в ответе ZONT");
+      const state = device.io["last-boiler-state"];
+      const sensor = device.thermometers?.find(item => item.is_assigned_to_slot && item.functions?.some(fn => fn.f === "control"))
+        ?? device.thermometers?.find(item => item.is_assigned_to_slot);
+      const mode = device.thermostat_ext_modes_config?.[device.thermostat_ext_mode]?.name;
+      zontCache = {
+        time: typeof state.time === "number" ? state.time * 1000 : null,
+        fetchedAt: Date.now(),
+        online: device.online,
+        mode: typeof mode === "string" ? mode : null,
+        indoorTemperature: sensor?.last_state === "ok" ? sensor.last_value : null,
+        targetTemperature: state.target_temp,
+        boilerTemperature: state.ot?.bt,
+        boilerTargetTemperature: state.ot?.cs,
+        hotWaterTemperature: state.ot?.dt,
+        pressure: state.ot?.wp,
+        boilerWorkSeconds: state.boiler_work_time,
+        power: state.power,
+        fault: state.fail,
+      };
+      zontLastError = null;
+      if (ZONT_ALERTS_ENABLED) {
+        void pressureAlerts.observe(zontCache).catch(error => console.error("Pressure alert failed:", error.message));
+      }
+    } catch (error) {
+      zontLastError = "Не удалось получить данные ZONT";
+      console.error("ZONT request failed:", error.message);
+    }
+  })().finally(() => { zontPending = null; });
+  return zontPending;
+}
 
 function sendJson(response, status, body) {
   response.writeHead(status, {
@@ -113,9 +176,18 @@ const server = http.createServer(async (request, response) => {
     return;
   }
 
+  if (requestUrl.pathname === "/api/zont") {
+    if (zontPending) await zontPending;
+    if (zontCache) sendJson(response, 200, { ...zontCache, stale: Boolean(zontLastError) });
+    else sendJson(response, 503, { error: zontLastError || "Данные ZONT пока загружаются" });
+    return;
+  }
+
   await serveStatic(decodeURIComponent(requestUrl.pathname), response);
 });
 
 server.listen(PORT, HOST, () => {
   console.log(`mskweather запущен: http://${HOST}:${PORT}`);
+  void pollZont();
+  setInterval(pollZont, ZONT_POLL_MS);
 });

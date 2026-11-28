@@ -5,6 +5,14 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: 777
+      ZONT_CREDENTIALS_FILE: /run/secrets/zont-token.json
+      SMTP_CREDENTIALS_FILE: /run/secrets/smtp-credentials.json
+      ZONT_ALERT_STATE_FILE: /var/lib/mskweather/zont-alert-state.json
+      ZONT_ALERTS_ENABLED: "true"
+    volumes:
+      - ./zont-token.json:/run/secrets/zont-token.json:ro
+      - ./smtp-credentials.json:/run/secrets/smtp-credentials.json:ro
+      - zont-alert-state:/var/lib/mskweather
     expose:
       - "777"
     healthcheck:
@@ -47,3 +55,6 @@ services:
 networks:
   weather-web:
     driver: bridge
+
+volumes:
+  zont-alert-state:

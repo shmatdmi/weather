@@ -1,0 +1,5 @@
+{
+  "login": "z077984",
+  "password": "37ceveti",
+  "client": "sberlinux@ya.ru"
+}

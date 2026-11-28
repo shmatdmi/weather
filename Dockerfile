@@ -2,7 +2,9 @@ FROM node:24-alpine
 
 WORKDIR /app
 
-COPY package.json server.mjs ./
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY server.mjs pressure-alerts.mjs email-alerts.mjs ./
 COPY web ./web
 
 ENV HOST=0.0.0.0

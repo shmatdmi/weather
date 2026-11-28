@@ -38,6 +38,22 @@
 <button id="refresh" type="button">Обновить данные</button><br><br>
 Источник данных: <a href="https://openweathermap.org/" target="_blank" rel="noreferrer">OpenWeather</a><br>
 
+<br><br>
+<font size="5"><span style="color: blue">Термостат ZONT</span></font><br>
+<span id="zont-status" role="status">Получаем данные термостата…</span><br><br>
+Температура в помещении: <b><span id="zont-indoor">—</span></b><br>
+Целевая температура: <b><span id="zont-target">—</span></b><br>
+Режим отопления: <b><span id="zont-mode">—</span></b><br>
+Температура теплоносителя: <b><span id="zont-boiler">—</span></b><br>
+Расчётная температура теплоносителя: <b><span id="zont-boiler-target">—</span></b><br>
+Температура горячей воды: <b><span id="zont-water">—</span></b><br>
+Давление теплоносителя: <b><span id="zont-pressure">—</span></b><br>
+Работа котла за последнюю минуту: <b><span id="zont-work">—</span></b><br>
+Питание: <b><span id="zont-power">—</span></b><br>
+Авария: <b><span id="zont-fault">—</span></b><br>
+Данные на: <b><time id="zont-updated">—</time></b><br><br>
+<button id="zont-refresh" type="button">Обновить данные термостата</button><br>
+
 <center>
 <br>
 <span style="color: blue">По вопросам сотрудничества и размещения рекламы, <a href="mailto:ngt@live.ru">пишите сюда</a><br>
@@ -45,5 +61,6 @@
 </center>
 
 <script src="weather.js"></script>
+<script src="zont.js"></script>
 </body>
 </html>

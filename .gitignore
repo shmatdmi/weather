@@ -1,0 +1,6 @@
+/zont-credentials.json
+/zont-token.json
+/smtp-credentials.json
+/zont-alert-state.json
+/zont-alert-state.json.*.tmp
+/node_modules/
