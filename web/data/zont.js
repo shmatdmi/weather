@@ -8,9 +8,14 @@ function zontNumber(value, unit) {
     ? `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(value)} ${unit}` : "—";
 }
 
-async function loadZont() {
+async function loadZont(force = false) {
   zontFields.refresh.disabled = true;
+  if (force) zontFields.status.textContent = "Обновляем данные термостата…";
   try {
+    if (force) {
+      const refreshResponse = await fetch("/api/zont/refresh", { method: "POST", cache: "no-store" });
+      if (!refreshResponse.ok) throw new Error((await refreshResponse.json()).error || "Не удалось обновить данные");
+    }
     const response = await fetch("/api/zont", { cache: "no-store" });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Не удалось загрузить данные");
@@ -29,6 +34,7 @@ async function loadZont() {
     }).format(new Date(data.time)) : "—";
     zontFields.status.textContent = data.stale ? "Нет связи с ZONT. Показаны последние полученные данные."
       : data.online === false ? "Термостат не на связи. Показаны последние полученные данные."
+      : force ? "Данные обновлены. Автоматическое обновление — каждые 3 минуты."
       : "Данные обновляются каждые 3 минуты";
   } catch (error) {
     zontFields.status.textContent = error.message || "Не удалось загрузить данные термостата";
@@ -37,6 +43,6 @@ async function loadZont() {
   }
 }
 
-zontFields.refresh.addEventListener("click", loadZont);
+zontFields.refresh.addEventListener("click", () => loadZont(true));
 loadZont();
 setInterval(loadZont, 3 * 60 * 1000);

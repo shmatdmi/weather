@@ -12,9 +12,7 @@ npm start
 
 После запуска откройте <http://127.0.0.1:8000/>.
 
-Погода загружается сервером из OpenWeather и кэшируется на 5 минут. По умолчанию
-используется API-ключ из старых скриптов проекта. Его можно заменить переменной
-окружения `OPENWEATHER_API_KEY`.
+OpenWeather API key is included in the code and can be overridden with the `OPENWEATHER_API_KEY` environment variable. Weather data is cached for five minutes.
 
 Для данных термостата ZONT положите `zont-token.json` с полями `token` и `client`
 рядом с `server.mjs`. Путь к файлу можно изменить переменной `ZONT_CREDENTIALS_FILE`.

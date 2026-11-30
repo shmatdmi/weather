@@ -5,7 +5,8 @@ CURRENTDATE=$(date +%d-%m-%Y_%H:%M:)
 PATH_WEB="/opt/web/data/nvrsk.html"
 
 #Запрос по API. Временно заменил на Анапу, пока не работает датчик в Новороссийске
-curl -k 'https://api.openweathermap.org/data/2.5/weather?q=Anapa,RU&appid=ba23e3e7888484e7a26b57b215d65200&units=metric' > $path/tmp/nvrsk_data.txt
+OPENWEATHER_API_KEY="${OPENWEATHER_API_KEY:-ba23e3e7888484e7a26b57b215d65200}"
+curl --fail --silent --show-error --get --data-urlencode "q=Anapa,RU" --data-urlencode "appid=$OPENWEATHER_API_KEY" --data-urlencode "units=metric" https://api.openweathermap.org/data/2.5/weather > "$path/tmp/nvrsk_data.txt" || exit 1
 
 #Добавление даты и времени в временный файл
 echo -n $CURRENTDATE >> $path/nvrsk_temp.txt

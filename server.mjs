@@ -15,8 +15,6 @@ const SMTP_CREDENTIALS_FILE = process.env.SMTP_CREDENTIALS_FILE || path.join(pat
 const ZONT_ALERT_STATE_FILE = process.env.ZONT_ALERT_STATE_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "zont-alert-state.json");
 const ZONT_ALERTS_ENABLED = process.env.ZONT_ALERTS_ENABLED === "true";
 
-// Существующий API проекта из weather/msk_temp.sh и weather/msk_wind.sh.
-// Переменная окружения позволяет заменить ключ без правки исходного кода.
 const OPENWEATHER_API_KEY = process.env.OPENWEATHER_API_KEY || "ba23e3e7888484e7a26b57b215d65200";
 const WEATHER_URL = new URL("https://api.openweathermap.org/data/2.5/weather");
 WEATHER_URL.search = new URLSearchParams({
@@ -42,8 +40,11 @@ const contentTypes = {
 let weatherCache = null;
 let weatherCacheTime = 0;
 let zontCache = null;
+let zontRawCache = null;
+let zontRawFetchedAt = null;
 let zontLastError = null;
 let zontPending = null;
+let zontLastAttempt = 0;
 const pressureAlerts = new PressureAlerts({
   stateFile: ZONT_ALERT_STATE_FILE,
   send: reading => sendPressureEmail(SMTP_CREDENTIALS_FILE, reading),
@@ -51,6 +52,7 @@ const pressureAlerts = new PressureAlerts({
 
 async function pollZont() {
   if (zontPending) return zontPending;
+  zontLastAttempt = Date.now();
   zontPending = (async () => {
     try {
       const { token, client } = JSON.parse(await readFile(ZONT_CREDENTIALS_FILE, "utf8"));
@@ -65,6 +67,8 @@ async function pollZont() {
       if (!upstream.ok) throw new Error(`ZONT вернул HTTP ${upstream.status}`);
       const data = await upstream.json();
       if (!data.ok || !Array.isArray(data.devices)) throw new Error("Некорректный ответ ZONT");
+      zontRawCache = data;
+      zontRawFetchedAt = Date.now();
       const device = data.devices.find(item => item.io?.["last-boiler-state"]);
       if (!device) throw new Error("Термостат не найден в ответе ZONT");
       const state = device.io["last-boiler-state"];
@@ -173,6 +177,28 @@ const server = http.createServer(async (request, response) => {
       console.error("Weather request failed:", error.message);
       sendJson(response, 502, { error: "Не удалось получить актуальную погоду" });
     }
+    return;
+  }
+
+  if (requestUrl.pathname === "/api/zont/refresh") {
+    if (request.method !== "POST") {
+      sendJson(response, 405, { error: "Метод не поддерживается" });
+      return;
+    }
+    if (!zontPending && Date.now() - zontLastAttempt < 60_000) {
+      sendJson(response, 429, { error: "Повторите обновление через минуту после предыдущего запроса" });
+      return;
+    }
+    await pollZont();
+    if (zontLastError) sendJson(response, 502, { error: zontLastError });
+    else sendJson(response, 200, { ok: true });
+    return;
+  }
+
+  if (requestUrl.pathname === "/api/zont/raw") {
+    if (zontPending) await zontPending;
+    if (zontRawCache) sendJson(response, 200, { data: zontRawCache, fetchedAt: zontRawFetchedAt, stale: Boolean(zontLastError) });
+    else sendJson(response, 503, { error: zontLastError || "Данные ZONT пока загружаются" });
     return;
   }
 

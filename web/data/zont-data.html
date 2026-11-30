@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Данные ZONT</title>
+  <style>
+    body { background: #e0ffff; color: #0000ff; font-family: Arial, sans-serif; }
+    pre { overflow: auto; padding: 1rem; background: #fff; color: #222; border: 1px solid #a6c7c7; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <nav><a href="index.html">Перейти на главную</a> / Данные ZONT</nav>
+  <h1>Данные ZONT</h1>
+  <p>Полный ответ сервиса ZONT. Данные обновляются каждые 3 минуты.</p>
+  <p id="status" role="status">Получаем данные…</p>
+  <button id="refresh" type="button">Обновить данные ZONT</button>
+  <pre id="data" aria-label="Ответ ZONT в формате JSON"></pre>
+  <script src="zont-data.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 services:
   app:
-    image: mskweather:latest
+    image: shmatdmi/mskweather:20261130-1
     container_name: mskweather
     environment:
       HOST: 0.0.0.0
