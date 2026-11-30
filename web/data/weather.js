@@ -29,7 +29,7 @@ async function loadWeather() {
   if (elements.weather) elements.weather.setAttribute("aria-busy", "true");
 
   try {
-    const response = await fetch(`/api/weather?refresh=${Date.now()}`);
+    const response = await fetch(`/api/weather?city=${encodeURIComponent(document.body.dataset.city || "moscow")}&refresh=${Date.now()}`);
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Ошибка загрузки");
 

@@ -16,13 +16,7 @@ const ZONT_ALERT_STATE_FILE = process.env.ZONT_ALERT_STATE_FILE || path.join(pat
 const ZONT_ALERTS_ENABLED = process.env.ZONT_ALERTS_ENABLED === "true";
 
 const OPENWEATHER_API_KEY = process.env.OPENWEATHER_API_KEY || "ba23e3e7888484e7a26b57b215d65200";
-const WEATHER_URL = new URL("https://api.openweathermap.org/data/2.5/weather");
-WEATHER_URL.search = new URLSearchParams({
-  q: "Moscow,RU",
-  appid: OPENWEATHER_API_KEY,
-  units: "metric",
-  lang: "ru",
-}).toString();
+const WEATHER_CITIES = { moscow: "Moscow,RU", sochi: "Sochi,RU" };
 
 const contentTypes = {
   ".css": "text/css; charset=utf-8",
@@ -37,8 +31,7 @@ const contentTypes = {
   ".svg": "image/svg+xml",
 };
 
-let weatherCache = null;
-let weatherCacheTime = 0;
+const weatherCache = new Map();
 let zontCache = null;
 let zontRawCache = null;
 let zontRawFetchedAt = null;
@@ -110,8 +103,11 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-async function getWeather() {
-  if (weatherCache && Date.now() - weatherCacheTime < CACHE_TTL_MS) return weatherCache;
+async function getWeather(city) {
+  const cached = weatherCache.get(city);
+  if (cached && Date.now() - cached.time < CACHE_TTL_MS) return cached.data;
+  const WEATHER_URL = new URL("https://api.openweathermap.org/data/2.5/weather");
+  WEATHER_URL.search = new URLSearchParams({ q: WEATHER_CITIES[city], appid: OPENWEATHER_API_KEY, units: "metric", lang: "ru" }).toString();
 
   const upstream = await fetch(WEATHER_URL, {
     headers: { "User-Agent": "mskweather-local/1.0" },
@@ -125,7 +121,7 @@ async function getWeather() {
     throw new Error("OpenWeather вернул неожиданный формат данных");
   }
 
-  weatherCache = {
+  const result = {
     city: data.name || "Москва",
     time: data.dt * 1000,
     temperature: data.main.temp,
@@ -139,8 +135,8 @@ async function getWeather() {
     windGusts: data.wind.gust ?? data.wind.speed,
     source: "OpenWeather",
   };
-  weatherCacheTime = Date.now();
-  return weatherCache;
+  weatherCache.set(city, { data: result, time: Date.now() });
+  return result;
 }
 
 async function serveStatic(requestPath, response) {
@@ -170,9 +166,20 @@ async function serveStatic(requestPath, response) {
 const server = http.createServer(async (request, response) => {
   const requestUrl = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
 
+  if (requestUrl.pathname === "/nvrsk.html") {
+    response.writeHead(301, { Location: `/sochi.html${requestUrl.search}` });
+    response.end();
+    return;
+  }
+
   if (requestUrl.pathname === "/api/weather") {
+    const city = requestUrl.searchParams.get("city") || "moscow";
+    if (!Object.hasOwn(WEATHER_CITIES, city)) {
+      sendJson(response, 400, { error: "Неизвестный город" });
+      return;
+    }
     try {
-      sendJson(response, 200, await getWeather());
+      sendJson(response, 200, await getWeather(city));
     } catch (error) {
       console.error("Weather request failed:", error.message);
       sendJson(response, 502, { error: "Не удалось получить актуальную погоду" });

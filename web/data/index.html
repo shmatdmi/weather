@@ -4,26 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Статистика погоды в Москве</title>
+  <link rel="stylesheet" href="site.css">
 </head>
 <body bgcolor="#E0FFFF" text="#0000FF">
 <pre>
 <a href="index.html">Перейти на главную</a><br>
 </pre>
 <img src="photo/logo.png" width="100%" align="center" alt="MSK Weather"><br>
-<hr>
-<font size="5"><span style="color: green">Новости сайта:</span></font><br>
-<font size="4"><span style="color: green">13.04.2024 Добавлен новый сервис — скорость ветра в Москве</span></font><br>
-<font size="4"><span style="color: green">14.04.2024 Добавлен новый сервис — погода в Анапе</span></font><br>
-<font size="4"><span style="color: green">25.09.2026 Подключено автоматическое обновление текущей погоды</span></font><br><br>
-<font size="4"><span style="color: green">30.11.2026 Добавлен раздел с данными термостата ZONT</span></font><br><br>
-<hr>
-<font size="5"><span style="color: blue">Разделы сайта:</span></font><br>
-<a href="wind.html">Скорость ветра в Москве</a><br>
-<a href="nvrsk.html">Погода в Анапе</a><br>
-<a href="sport.html">Раздел о спорте</a><br>
-<a href="archive.html">Архив</a><br>
-<a href="zont-data.html">Данные ZONT</a><br>
-<br>
+<div class="layout"><nav class="menu" aria-label="Разделы сайта"><h2>Разделы сайта</h2><a href="index.html">Погода в Москве</a><a href="wind.html">Скорость ветра в Москве</a><a href="sochi.html">Погода в Сочи</a><a href="archive.html">Архив</a><a href="zont-data.html">Данные ZONT</a></nav><main>
 
 <font size="5"><span style="color: blue">Текущая погода в Москве</span></font><br>
 <span id="status-text">Получаем свежие данные…</span><br><br>
@@ -56,7 +44,7 @@
 Данные на: <b><time id="zont-updated">—</time></b><br><br>
 <button id="zont-refresh" type="button">Обновить данные термостата</button><br>
 
-<center>
+</main></div><center>
 <br>
 <span style="color: blue">По вопросам сотрудничества и размещения рекламы, <a href="mailto:sberlinux@ya.ru">пишите сюда</a><br>
 <font size="2"><span style="color: green">mskweather.ru Все права защищены. 2024–2026</span></font><br>
@@ -64,5 +52,6 @@
 
 <script src="weather.js"></script>
 <script src="zont.js"></script>
+<script src="snow.js"></script>
 </body>
 </html>
