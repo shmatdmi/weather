@@ -1,4 +1,4 @@
-﻿{
+{
   "uid": "weather-logs",
   "title": "Погода — логи Loki",
   "tags": ["weather", "loki"],
@@ -12,13 +12,14 @@
       "name": "level",
       "label": "Level",
       "type": "custom",
-      "query": "DEBUG,INFO,WARN,ERROR",
+      "query": "TRACE,DEBUG,INFO,WARN,ERROR",
       "includeAll": true,
       "allValue": ".*",
       "multi": true,
       "current": {"text": "All", "value": "$__all"},
       "options": [
         {"text": "All", "value": "$__all", "selected": true},
+        {"text": "TRACE", "value": "TRACE", "selected": false},
         {"text": "DEBUG", "value": "DEBUG", "selected": false},
         {"text": "INFO", "value": "INFO", "selected": false},
         {"text": "WARN", "value": "WARN", "selected": false},
@@ -43,6 +44,15 @@
       "datasource": {"type": "loki", "uid": "weather-loki"},
       "gridPos": {"h": 14, "w": 24, "x": 0, "y": 18},
       "targets": [{"refId": "A", "expr": "{job=\"mskweather\",level=~\"${level:regex}\"} | json | event=\"upstream_request\" | line_format `{{.message}}`", "queryType": "range"}],
+      "options": {"showTime": true, "wrapLogMessage": true, "prettifyLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true}
+    },
+    {
+      "id": 3,
+      "type": "logs",
+      "title": "TRACE — подробная диагностика",
+      "datasource": {"type": "loki", "uid": "weather-loki"},
+      "gridPos": {"h": 14, "w": 24, "x": 0, "y": 32},
+      "targets": [{"refId": "A", "expr": "{job=\"mskweather\",level=\"TRACE\"} | json", "queryType": "range"}],
       "options": {"showTime": true, "wrapLogMessage": true, "prettifyLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true}
     }
   ]

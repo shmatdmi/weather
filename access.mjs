@@ -12,8 +12,9 @@ const maxAge = 12 * 60 * 60 * 1000;
 let pendingLogs = Promise.resolve();
 export function log(level, message, fields = {}) {
   const line = JSON.stringify({ timestamp: new Date().toISOString(), level: level.toUpperCase(), message, ...fields }) + '\n';
-  process.stdout.write(line);
-  pendingLogs = pendingLogs.then(() => appendFile(path.join(logDir, 'app.log'), line)).catch(e => process.stderr.write(JSON.stringify({ timestamp: new Date().toISOString(), level: 'ERROR', message: 'Log write failed', error: e.code || 'unknown' }) + '\n'));
+  const trace = level.toLowerCase() === 'trace';
+  if (!trace) process.stdout.write(line);
+  pendingLogs = pendingLogs.then(() => appendFile(path.join(logDir, trace ? 'trace.log' : 'app.log'), line)).catch(e => process.stderr.write(JSON.stringify({ timestamp: new Date().toISOString(), level: 'ERROR', message: 'Log write failed', error: e.code || 'unknown' }) + '\n'));
 }
 function json(res, status, data) { res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}); res.end(JSON.stringify(data)); }
 async function body(req, limit) {

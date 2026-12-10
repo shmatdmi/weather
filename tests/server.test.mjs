@@ -2,7 +2,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -82,6 +82,20 @@ test("logs contain JSON records for upstream requests, cache and incoming traffi
   assert.ok(records.some(x => x.event === "cache_hit" && x.city === "moscow"));
   assert.ok(records.some(x => x.event === "http_request" && x.path === "/api/login"));
   assert.doesNotMatch(JSON.stringify(records), /123456|2727|X-ZONT-Token|appid|weather_session/);
+});
+
+test("trace diagnostics are kept out of the site journal", async () => {
+  let trace = [];
+  for (let attempt = 0; attempt < 30; attempt++) {
+    try { trace = (await readFile(path.join(dir, "logs", "trace.log"), "utf8")).trim().split("\n").map(line => JSON.parse(line)); } catch (error) { if (error.code !== "ENOENT") throw error; }
+    if (trace.some(record => record.event === "zont_data_processed")) break;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.ok(trace.some(record => record.level === "TRACE" && record.event === "upstream_request_start" && record.service === "zont"));
+  assert.ok(trace.some(record => record.event === "zont_data_processed" && record.has_signal === true));
+  assert.doesNotMatch(JSON.stringify(trace), /2727|X-ZONT-Token|weather_session|appid/);
+  const { lines } = await (await fetch(base + "/api/logs")).json();
+  assert.ok(lines.every(line => !line.includes('"level":"TRACE"')));
 });
 
 test("pages, assets and old address are served", async () => {

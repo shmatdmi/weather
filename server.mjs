@@ -47,6 +47,7 @@ const pressureAlerts = new PressureAlerts({
 async function fetchUpstream(service, endpoint, url, options, extra = {}) {
   const started = Date.now();
   const method = options.method || "GET";
+  log("trace", "Upstream request started", { event: "upstream_request_start", service, endpoint, method, ...extra });
   try {
     const response = await fetch(url, options);
     log(response.ok ? "debug" : "error", "Upstream request completed", {
@@ -88,6 +89,10 @@ async function pollZont() {
       const sensor = device.thermometers?.find(item => item.is_assigned_to_slot && item.functions?.some(fn => fn.f === "control"))
         ?? device.thermometers?.find(item => item.is_assigned_to_slot);
       const mode = device.thermostat_ext_modes_config?.[device.thermostat_ext_mode]?.name;
+      log("trace", "ZONT device data processed", {
+        event: "zont_data_processed", online: typeof device.online === "boolean" ? device.online : null,
+        has_signal: Number.isInteger(device.io?.["gsm-state"]?.level), has_indoor_sensor: Boolean(sensor),
+      });
       zontCache = {
         time: typeof state.time === "number" ? state.time * 1000 : null,
         fetchedAt: Date.now(),
