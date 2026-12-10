@@ -1,8 +1,11 @@
-﻿loki.source.file "weather" {
-  targets = [
+﻿local.file_match "weather" {
+  path_targets = [
     {__path__ = "/var/log/weather/app.log", job = "mskweather"},
     {__path__ = "/var/log/weather/trace.log", job = "mskweather"},
   ]
+}
+loki.source.file "weather" {
+  targets = local.file_match.weather.targets
   forward_to = [loki.process.weather.receiver]
 }
 loki.process "weather" {
