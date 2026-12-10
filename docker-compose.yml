@@ -1,10 +1,15 @@
 services:
   app:
-    image: shmatdmi/mskweather:20261130-2
+    build: .
+    image: mskweather:local
     container_name: mskweather
     environment:
       HOST: 0.0.0.0
       PORT: 777
+      SITE_PIN: ${SITE_PIN:?Set SITE_PIN in .env}
+      COOKIE_SECURE: "true"
+      PHOTO_DIR: /var/lib/mskweather-photos
+      LOG_DIR: /var/lib/mskweather-logs
       ZONT_CREDENTIALS_FILE: /run/secrets/zont-token.json
       SMTP_CREDENTIALS_FILE: /run/secrets/smtp-credentials.json
       ZONT_ALERT_STATE_FILE: /var/lib/mskweather/zont-alert-state.json
@@ -13,10 +18,12 @@ services:
       - ./zont-token.json:/run/secrets/zont-token.json:ro
       - ./smtp-credentials.json:/run/secrets/smtp-credentials.json:ro
       - zont-alert-state:/var/lib/mskweather
+      - weather-photos:/var/lib/mskweather-photos
+      - weather-logs:/var/lib/mskweather-logs
     expose:
       - "777"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:777/').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:777/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       start_period: 10s
@@ -58,3 +65,5 @@ networks:
 
 volumes:
   zont-alert-state:
+  weather-photos:
+  weather-logs:

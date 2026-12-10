@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY server.mjs pressure-alerts.mjs email-alerts.mjs ./
+COPY server.mjs access.mjs pressure-alerts.mjs email-alerts.mjs ./
 COPY web ./web
 
 ENV HOST=0.0.0.0

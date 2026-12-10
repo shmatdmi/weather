@@ -1,5 +1,7 @@
 .git
 .gitignore
+.env
+storage
 zont-credentials.json
 zont-token.json
 zont-*.mjs

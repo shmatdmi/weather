@@ -1,0 +1,10 @@
+﻿.log-entry { border:1px solid #d5e0e5; border-radius:7px; margin:8px 0; background:#fff; }
+.log-entry summary { cursor:pointer; padding:10px 12px; display:flex; gap:12px; align-items:baseline; flex-wrap:wrap; list-style:none; }
+.log-entry summary::before { content:'▸'; color:#657783; }
+.log-entry[open] summary::before { content:'▾'; }
+.log-entry summary time { color:#576875; font-size:.88rem; font-variant-numeric:tabular-nums; }
+.log-entry summary strong { color:#162c39; overflow-wrap:anywhere; }
+.level { font:700 .78rem monospace; padding:2px 6px; border-radius:4px; background:#e9eef1; color:#425761; }
+.level-error { background:#ffe5e8; color:#a51d35; } .level-warn { background:#fff2d6; color:#8a5900; } .level-info { background:#e3f4e9; color:#176636; } .level-debug { background:#e4efff; color:#285ca5; }
+.fields { display:grid; grid-template-columns:minmax(100px,180px) minmax(0,1fr); gap:5px 16px; margin:0; padding:12px 16px; border-top:1px solid #d5e0e5; font: .9rem monospace; }
+.fields dt { color:#526773; font-weight:bold; } .fields dd { margin:0; color:#152d3a; white-space:pre-wrap; overflow-wrap:anywhere; } .log-entry pre { white-space:pre-wrap; overflow-wrap:anywhere; padding:12px; }

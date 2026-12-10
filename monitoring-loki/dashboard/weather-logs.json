@@ -1,0 +1,49 @@
+﻿{
+  "uid": "weather-logs",
+  "title": "Погода — логи Loki",
+  "tags": ["weather", "loki"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {"from": "now-6h", "to": "now"},
+  "templating": {
+    "list": [{
+      "name": "level",
+      "label": "Level",
+      "type": "custom",
+      "query": "DEBUG,INFO,WARN,ERROR",
+      "includeAll": true,
+      "allValue": ".*",
+      "multi": true,
+      "current": {"text": "All", "value": "$__all"},
+      "options": [
+        {"text": "All", "value": "$__all", "selected": true},
+        {"text": "DEBUG", "value": "DEBUG", "selected": false},
+        {"text": "INFO", "value": "INFO", "selected": false},
+        {"text": "WARN", "value": "WARN", "selected": false},
+        {"text": "ERROR", "value": "ERROR", "selected": false}
+      ]
+    }]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "logs",
+      "title": "Журнал погодного сервиса",
+      "datasource": {"type": "loki", "uid": "weather-loki"},
+      "gridPos": {"h": 18, "w": 24, "x": 0, "y": 0},
+      "targets": [{"refId": "A", "expr": "{job=\"mskweather\",level=~\"${level:regex}\"} | json | line_format `{{if .message}}{{.message}}{{else}}{{__line__}}{{end}}`", "queryType": "range"}],
+      "options": {"showTime": true, "showLabels": false, "showCommonLabels": false, "wrapLogMessage": true, "prettifyLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true}
+    },
+    {
+      "id": 2,
+      "type": "logs",
+      "title": "Запросы к OpenWeather и ZONT",
+      "datasource": {"type": "loki", "uid": "weather-loki"},
+      "gridPos": {"h": 14, "w": 24, "x": 0, "y": 18},
+      "targets": [{"refId": "A", "expr": "{job=\"mskweather\",level=~\"${level:regex}\"} | json | event=\"upstream_request\" | line_format `{{.message}}`", "queryType": "range"}],
+      "options": {"showTime": true, "wrapLogMessage": true, "prettifyLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true}
+    }
+  ]
+}

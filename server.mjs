@@ -1,3 +1,4 @@
+import { access, log } from "./access.mjs";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -43,6 +44,25 @@ const pressureAlerts = new PressureAlerts({
   send: reading => sendPressureEmail(SMTP_CREDENTIALS_FILE, reading),
 });
 
+async function fetchUpstream(service, endpoint, url, options, extra = {}) {
+  const started = Date.now();
+  const method = options.method || "GET";
+  try {
+    const response = await fetch(url, options);
+    log(response.ok ? "debug" : "error", "Upstream request completed", {
+      event: "upstream_request", service, endpoint, method, status: response.status,
+      duration_ms: Date.now() - started, ...extra,
+    });
+    return response;
+  } catch (error) {
+    log("error", "Upstream request failed", {
+      event: "upstream_request", service, endpoint, method,
+      duration_ms: Date.now() - started, error_type: error.name || "Error", ...extra,
+    });
+    throw error;
+  }
+}
+
 async function pollZont() {
   if (zontPending) return zontPending;
   zontLastAttempt = Date.now();
@@ -50,7 +70,7 @@ async function pollZont() {
     try {
       const { token, client } = JSON.parse(await readFile(ZONT_CREDENTIALS_FILE, "utf8"));
       if (!token || !client) throw new Error("Не заданы параметры подключения ZONT");
-      const upstream = await fetch("https://my.zont.online/api/devices", {
+      const upstream = await fetchUpstream("zont", "/api/devices", "https://my.zont.online/api/devices", {
         method: "POST",
         redirect: "error",
         headers: { "X-ZONT-Token": token, "X-ZONT-Client": client, "Content-Type": "application/json" },
@@ -72,6 +92,8 @@ async function pollZont() {
         time: typeof state.time === "number" ? state.time * 1000 : null,
         fetchedAt: Date.now(),
         online: device.online,
+        signalLevel: Number.isInteger(device.io?.["gsm-state"]?.level) && device.io["gsm-state"].level >= 0 && device.io["gsm-state"].level <= 31
+          ? device.io["gsm-state"].level : null,
         mode: typeof mode === "string" ? mode : null,
         indoorTemperature: sensor?.last_state === "ok" ? sensor.last_value : null,
         targetTemperature: state.target_temp,
@@ -85,11 +107,11 @@ async function pollZont() {
       };
       zontLastError = null;
       if (ZONT_ALERTS_ENABLED) {
-        void pressureAlerts.observe(zontCache).catch(error => console.error("Pressure alert failed:", error.message));
+        void pressureAlerts.observe(zontCache).catch(error => log("error", `Pressure alert failed: ${error.message}`));
       }
     } catch (error) {
       zontLastError = "Не удалось получить данные ZONT";
-      console.error("ZONT request failed:", error.message);
+      log("error", `ZONT request failed: ${error.message}`);
     }
   })().finally(() => { zontPending = null; });
   return zontPending;
@@ -105,14 +127,17 @@ function sendJson(response, status, body) {
 
 async function getWeather(city) {
   const cached = weatherCache.get(city);
-  if (cached && Date.now() - cached.time < CACHE_TTL_MS) return cached.data;
+  if (cached && Date.now() - cached.time < CACHE_TTL_MS) {
+    log("debug", "Weather cache hit", { event: "cache_hit", service: "openweather", city });
+    return cached.data;
+  }
   const WEATHER_URL = new URL("https://api.openweathermap.org/data/2.5/weather");
   WEATHER_URL.search = new URLSearchParams({ q: WEATHER_CITIES[city], appid: OPENWEATHER_API_KEY, units: "metric", lang: "ru" }).toString();
 
-  const upstream = await fetch(WEATHER_URL, {
+  const upstream = await fetchUpstream("openweather", "/data/2.5/weather", WEATHER_URL, {
     headers: { "User-Agent": "mskweather-local/1.0" },
     signal: AbortSignal.timeout(10_000),
-  });
+  }, { city });
 
   if (!upstream.ok) throw new Error(`OpenWeather вернул HTTP ${upstream.status}`);
 
@@ -166,6 +191,12 @@ async function serveStatic(requestPath, response) {
 const server = http.createServer(async (request, response) => {
   const requestUrl = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
 
+  const started = Date.now();
+  if (requestUrl.pathname !== "/health") response.on("finish", () => log("debug", "Incoming request completed", { event: "http_request", method: request.method, path: requestUrl.pathname, status: response.statusCode, duration_ms: Date.now() - started }));
+
+  try { if (await access(request, response, requestUrl)) return; }
+  catch (error) { log("error", `Request failed: ${error.message}`); if (!response.headersSent) response.writeHead(500); response.end(); return; }
+
   if (requestUrl.pathname === "/nvrsk.html") {
     response.writeHead(301, { Location: `/sochi.html${requestUrl.search}` });
     response.end();
@@ -181,7 +212,7 @@ const server = http.createServer(async (request, response) => {
     try {
       sendJson(response, 200, await getWeather(city));
     } catch (error) {
-      console.error("Weather request failed:", error.message);
+      log("error", `Weather request failed: ${error.message}`);
       sendJson(response, 502, { error: "Не удалось получить актуальную погоду" });
     }
     return;
@@ -220,7 +251,7 @@ const server = http.createServer(async (request, response) => {
 });
 
 server.listen(PORT, HOST, () => {
-  console.log(`mskweather запущен: http://${HOST}:${PORT}`);
+  log("info", "Server started", { event: "server_started", host: HOST, port: PORT });
   void pollZont();
   setInterval(pollZont, ZONT_POLL_MS);
 });

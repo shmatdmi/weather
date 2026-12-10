@@ -1,6 +1,6 @@
 const zontFields = Object.fromEntries([
   "status", "indoor", "target", "mode", "boiler", "boiler-target", "water",
-  "pressure", "work", "power", "fault", "updated", "refresh",
+  "pressure", "work", "power", "fault", "updated", "refresh", "signal",
 ].map(name => [name, document.querySelector(`#zont-${name}`)]));
 
 function zontNumber(value, unit) {
@@ -20,6 +20,8 @@ async function loadZont(force = false) {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || "Не удалось загрузить данные");
     zontFields.indoor.textContent = zontNumber(data.indoorTemperature, "°C");
+    zontFields.signal.textContent = Number.isInteger(data.signalLevel) && data.signalLevel >= 0 && data.signalLevel <= 31
+      ? `${Math.round(data.signalLevel / 31 * 100)} % (${data.signalLevel}/31)` : "—";
     zontFields.target.textContent = zontNumber(data.targetTemperature, "°C");
     zontFields.mode.textContent = data.mode || "—";
     zontFields.boiler.textContent = zontNumber(data.boilerTemperature, "°C");

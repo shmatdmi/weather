@@ -1,0 +1,19 @@
+﻿loki.source.file "weather" {
+  targets = [{__path__ = "/var/log/weather/app.log", job = "mskweather"}]
+  forward_to = [loki.process.weather.receiver]
+}
+loki.process "weather" {
+  stage.regex { expression = "^(?P<time>\\S+) (?P<level>\\S+) " }
+  stage.json {
+    expressions = { time = "timestamp", level = "level" }
+  }
+  stage.timestamp {
+    source = "time"
+    format = "RFC3339Nano"
+  }
+  stage.labels { values = { level = "" } }
+  forward_to = [loki.write.local.receiver]
+}
+loki.write "local" {
+  endpoint { url = "http://loki:3100/loki/api/v1/push" }
+}

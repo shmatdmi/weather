@@ -6,7 +6,9 @@ import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-let child, base, dir;
+let child, base, dir, cookie;
+const rawFetch = globalThis.fetch;
+const fetch = (url, options = {}) => rawFetch(url, { ...options, headers: { ...options.headers, Cookie: cookie, Origin: base } });
 before(async () => {
   dir = await mkdtemp(path.join(tmpdir(), "weather-server-test-"));
   const credentials = path.join(dir, "zont.json");
@@ -17,7 +19,7 @@ before(async () => {
   await new Promise(resolve => socket.close(resolve));
   base = `http://127.0.0.1:${port}`;
   child = spawn(process.execPath, ["--import", "./tests/mock-upstream.mjs", "server.mjs"], {
-    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", ZONT_CREDENTIALS_FILE: credentials, ZONT_ALERTS_ENABLED: "false" },
+    env: { ...process.env, PORT: String(port), HOST: "127.0.0.1", ZONT_CREDENTIALS_FILE: credentials, ZONT_ALERTS_ENABLED: "false", SITE_PIN: "2727", PHOTO_DIR: path.join(dir, "photos"), LOG_DIR: path.join(dir, "logs") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   await new Promise((resolve, reject) => {
@@ -25,8 +27,24 @@ before(async () => {
     child.stdout.once("data", () => { clearTimeout(timer); resolve(); });
     child.once("exit", code => { clearTimeout(timer); reject(new Error(`Server exited: ${code}`)); });
   });
+  const login = await rawFetch(base + "/api/login", { method: "POST", headers: { Origin: base }, body: JSON.stringify({ pin: "2727" }) });
+  cookie = login.headers.get("set-cookie").split(";")[0];
 });
 after(async () => { child?.kill(); await rm(dir, { recursive: true, force: true }); });
+
+test("PIN protects pages, uploads and logs", async () => {
+  assert.equal((await rawFetch(base + "/api/weather")).status, 401);
+  assert.equal((await rawFetch(base + "/api/login", { method: "POST", headers: { Origin: base }, body: JSON.stringify({ pin: "000000" }) })).status, 401);
+  assert.equal((await fetch(base + "/api/photos", { method: "POST", body: "invalid" })).status, 400);
+  const data = Buffer.from([137,80,78,71,13,10,26,10,1,2,3]);
+  const upload = await fetch(base + "/api/photos", { method: "POST", body: data });
+  assert.equal(upload.status, 201);
+  const { name } = await upload.json();
+  assert.deepEqual(Buffer.from(await (await fetch(base + "/uploads/" + name)).arrayBuffer()), data);
+  assert.deepEqual((await (await fetch(base + "/api/photos")).json()).files, [name]);
+  assert.equal((await rawFetch(base + "/api/photos", { method: "POST", headers: { Cookie: cookie, Origin: "https://evil.example" }, body: data })).status, 403);
+  assert.equal((await fetch(base + "/api/logs")).status, 200);
+});
 
 test("weather endpoint selects the city and rejects unknown cities", async () => {
   const moscow = await (await fetch(`${base}/api/weather`)).json();
@@ -42,9 +60,28 @@ test("ZONT data and refresh method are exposed", async () => {
   const data = await (await fetch(`${base}/api/zont`)).json();
   assert.equal(data.indoorTemperature, 21);
   assert.equal(data.pressure, 1.5);
+  assert.equal(data.signalLevel, 29);
   assert.equal(data.stale, false);
   assert.equal((await fetch(`${base}/api/zont/refresh`)).status, 405);
   assert.equal((await fetch(`${base}/api/zont/refresh`, { method: "POST" })).status, 429);
+});
+
+test("logs contain JSON records for upstream requests, cache and incoming traffic without secrets", async () => {
+  let records = [];
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const data = await (await fetch(base + "/api/logs")).json();
+    records = data.lines.filter(Boolean).map(line => JSON.parse(line));
+    if (records.some(x => x.event === "upstream_request" && x.service === "zont") && records.some(x => x.event === "upstream_request" && x.service === "openweather") && records.some(x => x.event === "cache_hit")) break;
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  for (const service of ["zont", "openweather"]) {
+    const entry = records.find(x => x.event === "upstream_request" && x.service === service);
+    assert.equal(entry?.status, 200);
+    assert.equal(typeof entry.duration_ms, "number");
+  }
+  assert.ok(records.some(x => x.event === "cache_hit" && x.city === "moscow"));
+  assert.ok(records.some(x => x.event === "http_request" && x.path === "/api/login"));
+  assert.doesNotMatch(JSON.stringify(records), /123456|2727|X-ZONT-Token|appid|weather_session/);
 });
 
 test("pages, assets and old address are served", async () => {

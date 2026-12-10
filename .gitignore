@@ -4,3 +4,5 @@
 /zont-alert-state.json
 /zont-alert-state.json.*.tmp
 /node_modules/
+/.env
+/storage/

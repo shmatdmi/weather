@@ -1,0 +1,29 @@
+﻿services:
+  loki:
+    image: grafana/loki:3.7.0
+    command: -config.file=/etc/loki/config.yml
+    volumes:
+      - ./loki.yml:/etc/loki/config.yml:ro
+      - loki-data:/loki
+    networks: [monitoring]
+    restart: unless-stopped
+  alloy:
+    image: grafana/alloy:v1.12.2
+    command: ["run", "--storage.path=/var/lib/alloy", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./config.alloy:/etc/alloy/config.alloy:ro
+      - weather-logs:/var/log/weather:ro
+      - alloy-data:/var/lib/alloy
+    networks: [monitoring]
+    depends_on: [loki]
+    restart: unless-stopped
+networks:
+  monitoring:
+    external: true
+    name: monitoring
+volumes:
+  weather-logs:
+    external: true
+    name: mskweather_weather-logs
+  loki-data:
+  alloy-data:
