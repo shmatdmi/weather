@@ -1,4 +1,14 @@
 body { margin: 16px; font-family: Arial, sans-serif; line-height: 1.55; } body > img { display: block; height: auto; } .layout { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 32px; margin: 24px 0; align-items: start; } .menu { padding: 16px; background: #cff2f2; } .menu h2 { margin: 0 0 12px; font-size: 1.2rem; } .menu a { display: block; margin: 8px 0; } main { min-width: 0; } @media (max-width: 600px) { .layout { grid-template-columns: 1fr; gap: 18px; } }
+body.season-winter { background-color: #e0ffff; }
+body.season-spring { background-color: #e6f7ce; }
+body.season-summer { background-color: #ffead5; }
+body.season-autumn { background-color: #f9e6a3; }
+body.season-spring .menu, body.season-summer .menu, body.season-autumn .menu { background-color: rgba(255, 255, 255, .4); }
+body.season-winter { background-color: #e0ffff; }
+body.season-spring { background-color: #e6f7ce; }
+body.season-summer { background-color: #ffead5; }
+body.season-autumn { background-color: #f9e6a3; }
+body.season-spring .menu, body.season-summer .menu, body.season-autumn .menu { background-color: rgba(255, 255, 255, .4); }
 @media (prefers-reduced-motion: no-preference) {
   body.snow-season::after { content: ""; position: fixed; inset: -100% 0 0; z-index: 10; pointer-events: none; opacity: .6; background-image: radial-gradient(3px 3px at 20px 30px, white 98%, transparent), radial-gradient(2px 2px at 90px 80px, white 98%, transparent), radial-gradient(3px 3px at 160px 150px, white 98%, transparent); background-size: 210px 200px; animation: snowfall 18s linear infinite; }
   @keyframes snowfall { to { transform: translateY(200px); } }

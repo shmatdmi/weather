@@ -17,7 +17,11 @@ const ZONT_ALERT_STATE_FILE = process.env.ZONT_ALERT_STATE_FILE || path.join(pat
 const ZONT_ALERTS_ENABLED = process.env.ZONT_ALERTS_ENABLED === "true";
 
 const OPENWEATHER_API_KEY = process.env.OPENWEATHER_API_KEY || "ba23e3e7888484e7a26b57b215d65200";
-const WEATHER_CITIES = { moscow: "Moscow,RU", sochi: "Sochi,RU" };
+const WEATHER_CITIES = {
+  moscow: { query: "Moscow,RU", name: "Москва" },
+  sochi: { query: "Sochi,RU", name: "Сочи" },
+  aleksin: { query: "Aleksin,RU", name: "Алексин" },
+};
 
 const contentTypes = {
   ".css": "text/css; charset=utf-8",
@@ -137,7 +141,7 @@ async function getWeather(city) {
     return cached.data;
   }
   const WEATHER_URL = new URL("https://api.openweathermap.org/data/2.5/weather");
-  WEATHER_URL.search = new URLSearchParams({ q: WEATHER_CITIES[city], appid: OPENWEATHER_API_KEY, units: "metric", lang: "ru" }).toString();
+  WEATHER_URL.search = new URLSearchParams({ q: WEATHER_CITIES[city].query, appid: OPENWEATHER_API_KEY, units: "metric", lang: "ru" }).toString();
 
   const upstream = await fetchUpstream("openweather", "/data/2.5/weather", WEATHER_URL, {
     headers: { "User-Agent": "mskweather-local/1.0" },
@@ -152,12 +156,24 @@ async function getWeather(city) {
   }
 
   const result = {
-    city: data.name || "Москва",
+    city: data.name || WEATHER_CITIES[city].name,
     time: data.dt * 1000,
     temperature: data.main.temp,
     apparentTemperature: data.main.feels_like,
     humidity: data.main.humidity,
     pressure: data.main.pressure,
+    temperatureMin: data.main.temp_min ?? null,
+    temperatureMax: data.main.temp_max ?? null,
+    seaLevelPressure: data.main.sea_level ?? null,
+    groundLevelPressure: data.main.grnd_level ?? null,
+    visibility: data.visibility ?? null,
+    cloudiness: data.clouds?.all ?? null,
+    sunrise: typeof data.sys?.sunrise === "number" ? data.sys.sunrise * 1000 : null,
+    sunset: typeof data.sys?.sunset === "number" ? data.sys.sunset * 1000 : null,
+    rain1h: data.rain?.["1h"] ?? null,
+    rain3h: data.rain?.["3h"] ?? null,
+    snow1h: data.snow?.["1h"] ?? null,
+    snow3h: data.snow?.["3h"] ?? null,
     description: data.weather?.[0]?.description || "Текущая погода",
     icon: data.weather?.[0]?.icon || null,
     windSpeed: data.wind.speed,

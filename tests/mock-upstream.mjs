@@ -5,7 +5,7 @@ globalThis.fetch = async url => {
   }
   if (parsed.hostname === "api.openweathermap.org") {
     const city = parsed.searchParams.get("q");
-    return Response.json({ name: city, dt: 1000, main: { temp: city === "Sochi,RU" ? 20 : 5, feels_like: 4, humidity: 80 }, wind: { speed: 3, deg: 90 }, weather: [{ description: "ясно" }] });
+    return Response.json({ name: city, dt: 1000, main: { temp: city === "Sochi,RU" ? 20 : 5, feels_like: 4, humidity: 80, pressure: 1013, temp_min: 19, temp_max: 21, sea_level: 1014, grnd_level: 1008 }, wind: { speed: 3, deg: 90 }, weather: [{ description: "ясно" }], visibility: 10000, clouds: { all: 0 }, sys: { sunrise: 900, sunset: 1800 }, rain: { "1h": 0 } });
   }
   throw new Error(`Unexpected upstream: ${parsed.hostname}`);
 };

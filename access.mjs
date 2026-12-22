@@ -32,7 +32,7 @@ export async function access(req, res, url) {
   res.setHeader('Cache-Control', 'no-store');
   const ip = req.socket.remoteAddress || 'unknown';
   if (url.pathname === '/health') { res.writeHead(200); res.end('ok'); return true; }
-  if (['/login.html', '/site.css'].includes(url.pathname) && req.method === 'GET') return false;
+  if (['/login.html', '/site.css', '/season.js'].includes(url.pathname) && req.method === 'GET') return false;
   if (url.pathname === '/api/login' && req.method === 'POST') {
     if (!sameOrigin(req)) { json(res, 403, {error:'Недопустимый источник запроса'}); return true; }
     const entry = attempts.get(ip) || { count: 0, until: 0 };

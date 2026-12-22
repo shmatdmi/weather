@@ -40,6 +40,37 @@ async function loadWeather() {
     elements.windGusts.textContent = formatNumber(data.windGusts);
     elements.windDirection.textContent = compassDirection(data.windDirection);
     elements.humidity.textContent = formatNumber(data.humidity);
+    const details = document.querySelector("#weather-details");
+    if (details) {
+      details.replaceChildren();
+      const add = (label, value) => {
+        const row = document.createElement("div");
+        row.append(`${label}: `);
+        const strong = document.createElement("b");
+        strong.textContent = value;
+        row.append(strong);
+        details.append(row);
+      };
+      const number = (key, label, unit) => {
+        if (typeof data[key] === "number" && Number.isFinite(data[key])) add(label, `${formatNumber(data[key])} ${unit}`);
+      };
+      number("temperatureMin", "Минимальная температура по ближайшим наблюдениям", "°C");
+      number("temperatureMax", "Максимальная температура по ближайшим наблюдениям", "°C");
+      number("pressure", "Атмосферное давление", "гПа");
+      number("seaLevelPressure", "Давление на уровне моря", "гПа");
+      number("groundLevelPressure", "Давление на уровне земли", "гПа");
+      number("visibility", "Видимость", "м");
+      number("cloudiness", "Облачность", "%");
+      number("rain1h", "Дождь за последний час", "мм");
+      number("rain3h", "Дождь за последние 3 часа", "мм");
+      number("snow1h", "Снег за последний час", "мм");
+      number("snow3h", "Снег за последние 3 часа", "мм");
+      for (const [key, label] of [["sunrise", "Восход солнца"], ["sunset", "Закат солнца"]]) {
+        if (typeof data[key] === "number" && Number.isFinite(data[key])) {
+          add(label, new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" }).format(new Date(data[key])));
+        }
+      }
+    }
     elements.updated.textContent = new Intl.DateTimeFormat("ru-RU", {
       dateStyle: "long",
       timeStyle: "short",
