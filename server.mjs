@@ -10,7 +10,9 @@ const HOST = process.env.HOST || "127.0.0.1";
 const PORT = Number(process.env.PORT || 8000);
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "web", "data");
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const ZONT_POLL_MS = 3 * 60 * 1000;
+import { notifier } from "./telegram-alerts.mjs";
+const telegramFile = process.env.ZONT_TELEGRAM_FILE;
+const ZONT_POLL_MS = telegramFile ? 30000 : 3 * 60 * 1000;
 const ZONT_CREDENTIALS_FILE = process.env.ZONT_CREDENTIALS_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "zont-token.json");
 const SMTP_CREDENTIALS_FILE = process.env.SMTP_CREDENTIALS_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "smtp-credentials.json");
 const ZONT_ALERT_STATE_FILE = process.env.ZONT_ALERT_STATE_FILE || path.join(path.dirname(fileURLToPath(import.meta.url)), "zont-alert-state.json");
@@ -68,6 +70,8 @@ async function fetchUpstream(service, endpoint, url, options, extra = {}) {
   }
 }
 
+const notifyZont = telegramFile && notifier(ZONT_ALERT_STATE_FILE + ".telegram", telegramFile);
+
 async function pollZont() {
   if (zontPending) return zontPending;
   zontLastAttempt = Date.now();
@@ -115,10 +119,12 @@ async function pollZont() {
         fault: state.fail,
       };
       zontLastError = null;
+      notifyZont?.({ ...zontCache, flame: Array.isArray(state.ot?.s) ? state.ot.s.includes("fl") : undefined });
       if (ZONT_ALERTS_ENABLED) {
         void pressureAlerts.observe(zontCache).catch(error => log("error", `Pressure alert failed: ${error.message}`));
       }
     } catch (error) {
+      notifyZont?.(null);
       zontLastError = "Не удалось получить данные ZONT";
       log("error", `ZONT request failed: ${error.message}`);
     }

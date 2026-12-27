@@ -13,6 +13,7 @@ services:
       ZONT_CREDENTIALS_FILE: /run/secrets/zont-token.json
       SMTP_CREDENTIALS_FILE: /run/secrets/smtp-credentials.json
       ZONT_ALERT_STATE_FILE: /var/lib/mskweather/zont-alert-state.json
+      ZONT_TELEGRAM_FILE: ${ZONT_TELEGRAM_FILE:-}
       ZONT_ALERTS_ENABLED: "true"
     volumes:
       - ./zont-token.json:/run/secrets/zont-token.json:ro

@@ -1,0 +1,6 @@
+services:
+  app:
+    environment:
+      ZONT_TELEGRAM_FILE: /run/secrets/telegram.json
+    volumes:
+      - /etc/jenkins-monitor/telegram.json:/run/secrets/telegram.json:ro
