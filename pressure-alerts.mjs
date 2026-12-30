@@ -43,7 +43,7 @@ export class PressureAlerts {
     if (online === false || typeof pressure !== "number" || !Number.isFinite(pressure) || pressure < 0 ||
         typeof time !== "number" || !Number.isFinite(time) || time > this.now() + 60_000 || this.now() - time > MAX_READING_AGE_MS) return;
     await this.load();
-    if (pressure >= 1 && this.low) {
+    if (pressure >= 1.1 && this.low) {
       await this.save(false);
     } else if (pressure < 1 && !this.low) {
       await this.send({ pressure, time });

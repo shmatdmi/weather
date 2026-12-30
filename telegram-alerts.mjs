@@ -1,6 +1,7 @@
 import {readFile, writeFile, rename} from 'node:fs/promises';
 
 import { analyze } from './boiler-analysis.mjs';
+import { createLocalModel, modelFacts } from './boiler-llm.mjs';
 
 export function changes(prev, r, now = Date.now()) {
   const lines = [];
@@ -23,7 +24,7 @@ export function changes(prev, r, now = Date.now()) {
   track('fault', r.fault, '🚨 Авария котла', 'Авария снята');
   track('power', r.power, 'Питание восстановлено', '⚠️ Пропало питание', false);
   if (Number.isFinite(r.pressure) && r.pressure >= 0)
-    track('low', r.pressure < 1, '⚠️ Давление ниже 1 бар', 'Давление восстановилось');
+    track('low', r.pressure < (prev.low ? 1.1 : 1), '⚠️ Давление ниже 1 бар', 'Давление восстановилось (не ниже 1,1 бар)');
   if (!('flame' in prev) && typeof r.flame === 'boolean')
     lines.push('Мониторинг запущен. Горелка ' + (r.flame ? 'работает' : 'выключена'));
   track('flame', r.flame, '🔥 Горелка включилась', 'Горелка выключилась', null);
@@ -34,31 +35,59 @@ export function changes(prev, r, now = Date.now()) {
   return lines;
 }
 
-export function notifier(file, credentials) {
+export function notifier(file, credentials, {model = createLocalModel(), fetchImpl = fetch, now = Date.now} = {}) {
   let pending = Promise.resolve();
+  let modelBusy = false;
+  const load = async () => {
+    try { return JSON.parse(await readFile(file, 'utf8')); }
+    catch (e) { if (e.code !== 'ENOENT') throw e; return {queue: []}; }
+  };
+  const persist = async state => {
+    await writeFile(file+'.tmp', JSON.stringify(state), {mode: 0o600});
+    await rename(file+'.tmp', file);
+  };
   return reading => {
     pending = pending.then(async () => {
-      let state;
-      try { state = JSON.parse(await readFile(file, 'utf8')); }
-      catch (e) { if (e.code !== 'ENOENT') throw e; state = {queue: []}; }
-      const save = async () => {
-        await writeFile(file+'.tmp', JSON.stringify(state), {mode: 0o600});
-        await rename(file+'.tmp', file);
-      };
-      const lines = changes(state, reading);
+      const state = await load();
+      const save = () => persist(state);
+      const lines = changes(state, reading, now());
       if (lines.length) state.queue.push(['ZONT · '+new Date().toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК', ...lines].join('\n'));
+      let analysis = [];
       try {
         state.analysis ??= {};
-        state.queue.push(...analyze(state.analysis, reading));
+        analysis = analyze(state.analysis, reading, now());
+        state.queue.push(...analysis);
       } catch {
         console.error('ZONT analysis failed');
       }
+      const daily = analysis.some(line => line.startsWith('📊'));
+      const explain = analysis.length > 0 || lines.some(line => /⚠️|🚨|Нет |вне сети/.test(line));
+      const runModel = model && !modelBusy && (daily || now() >= (state.llm?.nextAt ?? 0));
+      const observedAt = now();
+      if (runModel) state.llm = {...state.llm, status:'running', nextAt:observedAt+3600000};
       await save();
+      if (runModel) {
+        modelBusy = true;
+        // Never await inference in the telemetry or notification queue.
+        const facts = modelFacts(reading, state.analysis, observedAt);
+        Promise.resolve().then(() => model(facts)).then(result => ({result}), () => ({error:true})).then(outcome => {
+          pending = pending.then(async () => {
+            const latest = await load();
+            latest.llm = {...latest.llm, status:outcome.error ? 'unavailable' : 'ok', completedAt:now()};
+            if (outcome.result) {
+              latest.llm.last = {observedAt, ...outcome.result};
+              if (explain && now()-observedAt < 300000) latest.queue.push(outcome.result.text);
+            }
+            await persist(latest);
+            console.info(outcome.error ? 'ZONT local model unavailable; rule monitoring active' : 'ZONT local model analysis completed');
+          }).catch(() => console.error('ZONT local model state failed')).finally(() => { modelBusy = false; });
+        });
+      }
       if (!state.queue.length || state.retry > Date.now()) return;
       const {token, chat} = JSON.parse(await readFile(credentials, 'utf8'));
       if (!/^\d+:[\w-]+$/.test(token) || !chat) throw Error();
       for (let i=0; i<5 && state.queue.length; i++) {
-        const response = await fetch('https://api.telegram.org/bot'+token+'/sendMessage', {
+        const response = await fetchImpl('https://api.telegram.org/bot'+token+'/sendMessage', {
           method:'POST', redirect:'error', signal:AbortSignal.timeout(5000),
           headers:{'Content-Type':'application/json'},
           body:JSON.stringify({chat_id:chat, text:state.queue[0]})
